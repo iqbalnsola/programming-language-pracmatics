@@ -87,4 +87,23 @@ Tingkat: **ERROR** = melanggar ketentuan yang tegas di acuan; **WARNING** = acua
 
 ## 5. Rancangan sintaks DSL
 
-_(PIC: Muhamad Akmal Rizqillah - contoh sintaks DSL dan penjelasannya. Setiap aturan R01-R15 harus bisa dituliskan dengan sintaks ini.)_
+DSL ini bersifat deklaratif: satu blok `rule` mewakili satu aturan R01-R15, dan pola yang dipakai berulang diberi nama lewat `pattern`.
+
+**Pengguna:** mahasiswa, asisten/dosen praktikum, dan developer Java.
+
+**Ruang lingkup:** aturan R01-R15. DSL ini tidak memeriksa format kode, logika program, atau error kompilasi.
+
+**Sintaks:**
+
+```
+pattern UpperCamelCase = /^[A-Z][a-zA-Z0-9]*$/
+
+rule R02 for class {
+    match UpperCamelCase
+    severity error
+    message "Class harus UpperCamelCase"
+}
+```
+
+Kondisi yang tersedia: `match` (harus cocok), `forbid` (tidak boleh cocok), `min_length` (panjang minimum), `allow` (nama pengecualian), dan `same_as class` (khusus constructor). Setiap aturan minimal punya satu kondisi, diikuti `severity` dan `message`. Contoh lengkap R01-R15 ada di `contoh.dsl`.
+
