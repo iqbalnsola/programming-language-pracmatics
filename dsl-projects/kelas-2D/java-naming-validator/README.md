@@ -7,7 +7,7 @@ DSL untuk memvalidasi penamaan class, method, variable, dan constant pada kode J
 - Nama DSL: Java Naming Validator
 - Nama Kelompok: _(isi)_
 - Anggota Kelompok:
-  - Muhamad Akmal Rizqillah - NIM _(isi)_
+  - Muhamad Akmal Rizqillah - NIM 251524113
   - Muhammad Iqbal - NIM 251524114
 - Kelas: 2D - D4 Teknik Informatika, Politeknik Negeri Bandung
 - Topik DSL: Java Naming Convention DSL - memvalidasi penamaan class, method, variable, dan constant sesuai konvensi Java.
@@ -44,7 +44,26 @@ Saat ini pemeriksaan konvensi biasanya dilakukan manual saat code review, atau d
 
 ## 4. Rancangan DSL
 
-_(PIC: Muhamad Akmal Rizqillah - karakteristik, pengguna, ruang lingkup, dan contoh sintaks DSL.)_
+DSL ini bersifat deklaratif: satu blok `rule` mewakili satu aturan R01-R15, dan pola yang dipakai berulang diberi nama lewat `pattern`.
+
+**Pengguna:** mahasiswa, asisten/dosen praktikum, dan developer Java.
+
+**Ruang lingkup:** aturan R01-R15. DSL ini tidak memeriksa format kode, logika program, atau error kompilasi.
+
+**Sintaks:**
+
+```
+pattern UpperCamelCase = /^[A-Z][a-zA-Z0-9]*$/
+
+rule R02 for class {
+    match UpperCamelCase
+    severity error
+    message "Class harus UpperCamelCase"
+}
+```
+
+Kondisi yang tersedia: `match` (harus cocok), `forbid` (tidak boleh cocok), `min_length` (panjang minimum), `allow` (nama pengecualian), dan `same_as class` (khusus constructor). Setiap aturan minimal punya satu kondisi, diikuti `severity` dan `message`. Contoh lengkap R01-R15 ada di `contoh.dsl`.
+
 
 ## 5. Grammar DSL
 
