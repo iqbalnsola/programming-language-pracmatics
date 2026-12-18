@@ -5,7 +5,7 @@ DSL untuk memvalidasi penamaan class, method, variable, dan constant pada kode J
 ## 1. Identitas Proyek
 
 - Nama DSL: Java Naming Validator
-- Nama Kelompok: _(isi)_
+- Nama Kelompok: 3
 - Anggota Kelompok:
   - Muhamad Akmal Rizqillah - NIM 251524113
   - Muhammad Iqbal - NIM 251524114
@@ -44,13 +44,7 @@ Saat ini pemeriksaan konvensi biasanya dilakukan manual saat code review, atau d
 
 ## 4. Rancangan DSL
 
-DSL ini bersifat deklaratif: satu blok `rule` mewakili satu aturan R01-R15, dan pola yang dipakai berulang diberi nama lewat `pattern`.
-
-**Pengguna:** mahasiswa, asisten/dosen praktikum, dan developer Java.
-
-**Ruang lingkup:** aturan R01-R15. DSL ini tidak memeriksa format kode, logika program, atau error kompilasi.
-
-**Sintaks:**
+DSL ini bersifat deklaratif: satu blok `rule` mewakili satu aturan R01-R15, dan pola yang dipakai berulang diberi nama lewat `pattern`. Pengguna DSL ini adalah mahasiswa, asisten/dosen praktikum, dan developer Java, dengan ruang lingkup aturan R01-R15 saja; DSL tidak memeriksa format kode, logika program, atau error kompilasi.
 
 ```
 pattern UpperCamelCase = /^[A-Z][a-zA-Z0-9]*$/
@@ -62,12 +56,43 @@ rule R02 for class {
 }
 ```
 
-Kondisi yang tersedia: `match` (harus cocok), `forbid` (tidak boleh cocok), `min_length` (panjang minimum), `allow` (nama pengecualian), dan `same_as class` (khusus constructor). Setiap aturan minimal punya satu kondisi, diikuti `severity` dan `message`. Contoh lengkap R01-R15 ada di `contoh.dsl`.
-
+Penjelasan lengkap sintaks, daftar kondisi yang tersedia (`match`, `forbid`, `min_length`, `allow`, `same_as class`), dan contoh R01-R15 ada di [docs/rancangan-dsl.md](docs/rancangan-dsl.md) bagian 5 serta `contoh.dsl`.
 
 ## 5. Grammar DSL
 
-_(PIC: Muhamad Akmal Rizqillah - lihat `grammar.lark`.)_
+Grammar DSL ditulis dalam format Lark dan disimpan di `grammar.lark`. Seluruh produksinya:
+
+```
+start: pattern_def* rule_def+
+pattern_def: "pattern" NAME "=" REGEX
+rule_def: "rule" RULE_ID "for" targets "{" condition+ severity message "}"
+targets: target ("," target)*
+!target: "package" | "class" | "interface" | "enum" | "method" | "constant"
+       | "enum_constant" | "field" | "parameter" | "local_variable"
+       | "type_variable" | "constructor" | "identifier"
+condition: "match" pattern      -> match_cond
+         | "forbid" pattern     -> forbid_cond
+         | "min_length" INT     -> min_length_cond
+         | "allow" name_list    -> allow_cond
+         | "same_as" "class"    -> same_as_class
+?pattern: REGEX | NAME
+name_list: STRING ("," STRING)*
+severity: "severity" LEVEL
+message: "message" STRING
+```
+
+Penjelasan tiap produksi:
+
+- `start`: sebuah file DSL terdiri dari nol atau lebih definisi pola (`pattern_def*`) lalu satu atau lebih aturan (`rule_def+`). Penanda `+` membuat file tanpa satu pun rule ditolak, sedangkan `*` pada pattern berarti pola boleh tidak didefinisikan kalau semua kondisi memakai regex langsung.
+- `pattern_def`: mendefinisikan pola bernama, contohnya `pattern UpperCamelCase = /^[A-Z][a-zA-Z0-9]*$/`. Nama pola memakai `NAME` dan isinya regex literal. Pola dipakai agar regex yang berulang tidak ditulis ulang di setiap rule.
+- `rule_def`: satu aturan penuh, contoh `rule R02 for class { match UpperCamelCase severity error message "..." }`. Setelah kata kunci `rule`, id memakai `RULE_ID` (format R diikuti dua digit, R01-R15), lalu satu atau lebih target, lalu isi blok yang wajib memuat minimal satu `condition+`, satu `severity`, dan satu `message`, dalam urutan itu.
+- `targets` dan `target`: target adalah keyword elemen Java yang boleh diperiksa, yaitu package, class, interface, enum, method, constant, enum_constant, field, parameter, local_variable, type_variable, constructor, dan identifier. Beberapa target dipisahkan koma, misalnya `for field, parameter, local_variable` pada R14. Tanda `!` pada produksi `target` menyimpan keyword target yang terpilih ke dalam pohon parse agar bisa dibaca tahap semantic analysis.
+- `condition`: ada lima bentuk kondisi. `match` dan `forbid` menerima pola lalu memeriksa apakah nama cocok atau justru tidak boleh cocok dengan pola tersebut. `min_length` diikuti `INT` untuk panjang minimum nama. `allow` diikuti `name_list` untuk mengecualikan nama tertentu. `same_as class` khusus untuk constructor, memeriksa nama constructor sama dengan nama class. Karena `condition+`, satu rule boleh memakai lebih dari satu kondisi, seperti R14 yang memakai `min_length` dan `allow`.
+- `?pattern`: kondisi `match` dan `forbid` boleh diisi regex literal langsung atau `NAME` yang menunjuk ke `pattern_def`. Tanda `?` membuat produksi ini tidak membentuk node baru di pohon parse, jadi nilainya langsung terlihat di kondisi.
+- `name_list`: daftar string dipisahkan koma untuk kondisi `allow`, contoh `allow "i", "j"`.
+- `severity`: kata kunci `severity` diikuti `LEVEL` yang nilainya hanya `error` atau `warning`.
+- `message`: kata kunci `message` diikuti `STRING`, yaitu teks dalam tanda kutip ganda.
+- Terminal: `RULE_ID` (`/R[0-9]{2}/`), `NAME` (identifier huruf, angka, garis bawah), `REGEX` (regex dalam garis miring yang boleh berisi escape dan tidak boleh memuat newline), `STRING` (tanpa newline), `LEVEL` (`error` atau `warning`), serta `COMMENT` (`#` sampai akhir baris). `INT` diimpor dari `common` untuk `min_length`, sedangkan `WS` dan `COMMENT` diabaikan lewat `%ignore` sehingga spasi dan komentar bebas posisinya.
 
 ## 6. Rules dan Semantic Analysis
 
@@ -81,7 +106,16 @@ _(Diisi pada tahap implementasi: Python + Lark.)_
 
 ## 8. Pengujian
 
-_(Lihat `test_cases/test_cases.md`.)_
+Test case ada di `test_cases/test_cases.md`. Bagian A berisi uji sintaks grammar, sedangkan bagian B untuk uji semantic penamaan diisi pada tahap implementasi.
+
+Cara menjalankan pengecekan grammar:
+
+```
+pip install lark
+python cek_grammar.py contoh.dsl
+```
+
+Skrip `cek_grammar.py` memuat `grammar.lark` dengan parser LALR lalu mencetak pohon parse dari `contoh.dsl` ke terminal. Kalau input sesuai grammar, pohon parse ditampilkan dan program selesai tanpa error; kalau melanggar grammar, Lark melempar `UnexpectedToken` atau `UnexpectedCharacters` seperti hasil kasus I1-I3 di `test_cases.md`.
 
 ## 9. Kesimpulan
 
